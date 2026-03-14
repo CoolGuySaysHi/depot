@@ -1,0 +1,37 @@
+{
+  "name": "depot",
+  "version": "1.2.0",
+  "description": "Keep your dev tools stocked and up to date",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win nsis",
+    "build:dir": "electron-builder --win --dir"
+  },
+  "build": {
+    "appId": "com.depot.app",
+    "productName": "Depot",
+    "electronVersion": "28.0.0",
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Depot"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html"
+    ]
+  },
+  "devDependencies": {
+    "electron": "28.0.0",
+    "electron-builder": "^24.0.0"
+  }
+}

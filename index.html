@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src https:; img-src 'self' data:;">
+<title>Depot</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root {
+  --bg:#0d0d0f; --s1:#131316; --s2:#1a1a1f; --s3:#222228;
+  --border:#28282f; --borderb:#38383f; --text:#e2e2ec; --muted:#5a5a6e; --dim:#3a3a4a;
+  --cyan:#00e5ff; --cyan-glow:rgba(0,229,255,.15); --cyan-dim:rgba(0,229,255,.07);
+  --green:#00e676; --green-dim:rgba(0,230,118,.08);
+  --amber:#ffb300; --amber-dim:rgba(255,179,0,.1);
+  --red:#ff4d6a; --red-dim:rgba(255,77,106,.1);
+}
+html.light {
+  --bg:#f4f4f6; --s1:#ffffff; --s2:#f0f0f3; --s3:#e8e8ec;
+  --border:#dddde5; --borderb:#c8c8d5; --text:#18181f; --muted:#8888a0; --dim:#c0c0d0;
+}
+html,body{height:100%;width:100%;overflow:hidden;margin:0;padding:0}
+body{
+  font-family:'Cascadia Code','Cascadia Mono','Fira Code','Consolas','Courier New',monospace;
+  background:var(--bg);color:var(--text);
+  display:flex;flex-direction:column;height:100vh;width:100vw;
+  user-select:none;overflow:hidden;
+}
+
+/* Titlebar */
+.titlebar{-webkit-app-region:drag;display:flex;align-items:center;height:38px;padding:0 14px;background:var(--s1);border-bottom:1px solid var(--border);flex-shrink:0;gap:12px}
+.tb-dots{display:flex;gap:7px;-webkit-app-region:no-drag}
+.dot{width:12px;height:12px;border-radius:50%;cursor:pointer;transition:filter .15s,transform .15s}
+.dot:hover{filter:brightness(1.4);transform:scale(1.1)}
+.dot.r{background:#ff5f57}.dot.y{background:#febc2e}.dot.g{background:#28c840}
+.tb-title{font-family:'Segoe UI',system-ui,sans-serif;font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;flex:1;text-align:center}
+.tb-clock{font-size:10px;color:var(--muted);min-width:60px;text-align:right}
+
+/* Layout */
+.body{display:flex;flex:1;min-height:0;overflow:hidden}
+.sidebar{width:200px;min-height:0;background:var(--s1);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:16px 0;flex-shrink:0;overflow:hidden}
+.sidebar-logo{padding:0 18px 16px;border-bottom:1px solid var(--border);margin-bottom:8px}
+.logo-title{font-family:'Segoe UI',system-ui,sans-serif;font-size:16px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.logo-title span{color:var(--cyan)}
+.logo-sub{font-size:9px;color:var(--muted);margin-top:3px;letter-spacing:.1em;text-transform:uppercase}
+.nav-item{display:flex;align-items:center;gap:9px;padding:8px 18px;font-size:11px;color:var(--muted);cursor:pointer;transition:all .15s;border-left:2px solid transparent}
+.nav-item:hover{color:var(--text);background:var(--s2)}
+.nav-item.active{color:var(--cyan);border-left-color:var(--cyan);background:var(--cyan-dim)}
+.nav-icon{font-size:13px;width:16px;text-align:center}
+.nav-badge{margin-left:auto;background:var(--amber);color:#000;font-size:8px;font-weight:700;padding:1px 5px;border-radius:8px;display:none}
+.nav-badge.show{display:inline-block}
+.nav-on{margin-left:auto;font-size:9px;color:var(--green)}
+.sidebar-footer{margin-top:auto;padding:12px 18px 0;border-top:1px solid var(--border)}
+.last-check{font-size:9px;color:var(--muted);line-height:1.6}
+.last-check strong{color:var(--text)}
+
+/* Panels */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.panel{display:none;flex:1;min-height:0;flex-direction:column;overflow:hidden}
+.panel.active{display:flex}
+
+/* Topbar */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--border);flex-shrink:0;gap:10px}
+.topbar-left{display:flex;flex-direction:column;gap:1px}
+.topbar-heading{font-family:'Segoe UI',system-ui,sans-serif;font-size:18px;font-weight:800;letter-spacing:-.02em}
+.topbar-sub{font-size:10px;color:var(--muted)}
+.topbar-right{display:flex;gap:8px;align-items:center}
+.stat-chip{display:flex;align-items:center;gap:6px;padding:6px 12px;background:var(--s2);border:1px solid var(--border);border-radius:6px;font-size:11px}
+.stat-chip .num{font-family:'Segoe UI',system-ui,sans-serif;font-size:16px;font-weight:800}
+.stat-chip.updates .num{color:var(--amber)}.stat-chip.ok .num{color:var(--green)}
+.stat-chip .lbl{color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.08em}
+
+.btn{display:flex;align-items:center;gap:6px;padding:7px 14px;font-family:'Cascadia Code','Consolas',monospace;font-size:10px;font-weight:600;border-radius:6px;border:1px solid;cursor:pointer;transition:all .15s;letter-spacing:.04em;text-transform:uppercase;-webkit-app-region:no-drag}
+.btn-ghost{background:var(--s2);border-color:var(--border);color:var(--muted)}
+.btn-ghost:hover{border-color:var(--borderb);color:var(--text)}
+.btn-primary{background:var(--cyan);border-color:var(--cyan);color:#000;font-weight:700}
+.btn-primary:hover{box-shadow:0 0 18px var(--cyan-glow);transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+
+/* Filters */
+.filters{display:flex;gap:4px;padding:10px 20px;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--s1)}
+.filter-btn{padding:4px 12px;font-family:'Cascadia Code','Consolas',monospace;font-size:10px;font-weight:500;background:transparent;border:1px solid transparent;border-radius:4px;color:var(--muted);cursor:pointer;transition:all .12s;letter-spacing:.05em}
+.filter-btn:hover{color:var(--text)}
+.filter-btn.active{background:var(--s2);border-color:var(--borderb);color:var(--text)}
+
+/* Tool list */
+.tool-list{flex:1;min-height:0;overflow-y:auto;padding:12px 20px;display:flex;flex-direction:column;gap:8px}
+.tool-list::-webkit-scrollbar{width:4px}
+.tool-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.section-header{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);padding:10px 0 5px;display:flex;align-items:center;gap:10px}
+.section-header::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* Tool row */
+.tool-row{display:grid;grid-template-columns:36px 1fr auto auto;align-items:center;gap:14px;padding:14px 16px;background:var(--s1);border:1px solid var(--border);border-radius:7px;transition:all .12s;animation:fadeUp .25s ease both;position:relative;min-height:62px;box-sizing:border-box}
+.tool-row::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:7px 0 0 7px;z-index:1}
+.tool-row.update::before{background:var(--amber)}
+.tool-row.current::before{background:var(--green)}
+.tool-row.installing::before{background:var(--cyan);animation:pulsebar 1s infinite}
+.tool-row.error::before{background:var(--red)}
+.tool-row.notfound::before{background:var(--dim)}
+@keyframes pulsebar{0%,100%{opacity:1}50%{opacity:.3}}
+.tool-row:hover{border-color:var(--borderb);background:var(--s2)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.tool-icon{width:36px;height:36px;background:var(--s3);border:1px solid var(--border);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.tool-info{min-width:0}
+.tool-name{font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tool-meta{display:flex;align-items:center;gap:7px;margin-top:2px}
+.tag{font-size:8px;padding:1px 5px;border-radius:3px;border:1px solid;letter-spacing:.07em;text-transform:uppercase}
+.tag.gh{border-color:#555;color:#888}.tag.npm{border-color:#c33;color:#c55}
+.tag.api{border-color:#4a7c59;color:#6ab87a}.tag.hub{border-color:#2496ed66;color:#2496ed}
+.tag.custom{border-color:#7c5cd8;color:#b388ff}
+.tool-category{font-size:9px;color:var(--muted)}
+.tool-versions{display:flex;flex-direction:column;align-items:flex-end;gap:3px;min-width:130px}
+.vrow{display:flex;align-items:center;gap:8px}
+.vlabel{font-size:9px;color:var(--muted);min-width:38px;text-align:right}
+.vval{font-size:11px;font-weight:600}
+.vval.installed{color:var(--text)}.vval.latest-new{color:var(--amber)}.vval.latest-ok{color:var(--green)}.vval.notfound{color:var(--dim)}
+.tool-action{min-width:100px;display:flex;justify-content:flex-end}
+.action-btn{display:flex;align-items:center;gap:5px;padding:5px 11px;font-family:'Cascadia Code','Consolas',monospace;font-size:9px;font-weight:700;border-radius:5px;border:1px solid;cursor:pointer;transition:all .12s;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.action-btn.update{background:var(--amber-dim);border-color:var(--amber);color:var(--amber)}
+.action-btn.update:hover{background:var(--amber);color:#000}
+.action-btn.ok{background:var(--green-dim);border-color:var(--green);color:var(--green);opacity:.55;cursor:default}
+.action-btn.err{background:var(--red-dim);border-color:var(--red);color:var(--red)}
+.action-btn.installing{background:var(--cyan-dim);border-color:var(--cyan);color:var(--cyan);cursor:default}
+.action-btn.notfound{background:var(--amber-dim);border-color:var(--amber);color:var(--amber)}
+
+/* Progress */
+.progress-wrap{padding:0 20px 10px;display:none;flex-shrink:0}
+.progress-wrap.show{display:block}
+.progress-label{font-size:9px;color:var(--muted);margin-bottom:5px;display:flex;justify-content:space-between}
+.progress-track{height:3px;background:var(--s3);border-radius:2px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));border-radius:2px;transition:width .35s ease;box-shadow:0 0 6px var(--cyan-glow)}
+
+/* Terminal */
+.terminal-drawer{background:var(--s1);border-top:1px solid var(--border);flex-shrink:0;overflow:hidden;transition:height .25s cubic-bezier(.4,0,.2,1);height:0}
+.terminal-drawer.open{height:180px}
+.term-header{display:flex;align-items:center;justify-content:space-between;padding:7px 16px;border-bottom:1px solid var(--border);font-size:10px}
+.term-title{color:var(--cyan);font-weight:600;letter-spacing:.06em}
+.term-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;transition:color .12s}
+.term-close:hover{color:var(--text)}
+.term-body{font-size:10px;line-height:1.7;color:#a0a0b0;padding:8px 16px;height:140px;overflow-y:auto;white-space:pre-wrap;word-break:break-all}
+.term-body::-webkit-scrollbar{width:3px}
+.term-body::-webkit-scrollbar-thumb{background:var(--border)}
+.term-line.ok{color:var(--green)}.term-line.err{color:var(--red)}.term-line.info{color:var(--cyan)}
+
+/* Spinner / Skeleton */
+.spin{display:inline-block;width:10px;height:10px;border:1.5px solid currentColor;border-top-color:transparent;border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.skeleton{background:linear-gradient(90deg,var(--s2) 25%,var(--s3) 50%,var(--s2) 75%);background-size:200% 100%;animation:shimmer 1.2s infinite;border-radius:3px}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+
+/* ── Panel shared ── */
+.panel-inner{padding:24px;overflow-y:auto;flex:1;min-height:0}
+.panel-title{font-family:'Segoe UI',system-ui,sans-serif;font-size:20px;font-weight:800;margin-bottom:4px}
+.panel-sub{font-size:10px;color:var(--muted);margin-bottom:24px}
+.setting-card{background:var(--s1);border:1px solid var(--border);border-radius:8px;padding:16px 18px;margin-bottom:12px}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.setting-label{font-size:12px;font-weight:600}
+.setting-desc{font-size:10px;color:var(--muted);margin-top:3px;line-height:1.5}
+
+/* Toggle */
+.toggle{position:relative;width:38px;height:22px;flex-shrink:0;cursor:pointer}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-track{position:absolute;inset:0;background:var(--s3);border:1px solid var(--border);border-radius:11px;transition:all .2s}
+.toggle input:checked~.toggle-track{background:var(--cyan);border-color:var(--cyan)}
+.toggle-thumb{position:absolute;top:3px;left:3px;width:14px;height:14px;background:#fff;border-radius:50%;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.toggle input:checked~.toggle-thumb{transform:translateX(16px)}
+
+/* Auto-update */
+.interval-row{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}
+.interval-label{font-size:11px;color:var(--muted);flex:1}
+.interval-select{background:var(--s2);border:1px solid var(--border);color:var(--text);font-family:'Cascadia Code','Consolas',monospace;font-size:11px;padding:5px 10px;border-radius:5px;cursor:pointer;outline:none}
+.interval-select:focus{border-color:var(--cyan)}
+.au-status{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--s2);border:1px solid var(--border);border-radius:6px;margin-top:16px;font-size:10px;color:var(--muted)}
+.au-dot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex-shrink:0}
+.au-dot.on{background:var(--green);animation:pulsebar 2s infinite}
+
+/* Add tool */
+.search-box{display:flex;gap:8px;margin-bottom:16px}
+.search-input{flex:1;background:var(--s2);border:1px solid var(--border);color:var(--text);font-family:'Cascadia Code','Consolas',monospace;font-size:12px;padding:8px 12px;border-radius:6px;outline:none;transition:border-color .15s}
+.search-input:focus{border-color:var(--cyan)}
+.search-input::placeholder{color:var(--muted)}
+.search-results{display:flex;flex-direction:column;gap:6px;margin-bottom:20px;min-height:40px}
+.sr-row{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--s1);border:1px solid var(--border);border-radius:7px;cursor:pointer;transition:all .12s}
+.sr-row:hover{border-color:var(--borderb);background:var(--s2)}
+.sr-name{font-size:12px;font-weight:600;flex:1}
+.sr-id{font-size:9px;color:var(--muted)}
+.sr-ver{font-size:10px;color:var(--cyan);min-width:48px;text-align:right}
+.sr-add{font-size:9px;color:var(--amber);border:1px solid var(--amber);padding:2px 8px;border-radius:4px;flex-shrink:0;transition:all .12s}
+.sr-row:hover .sr-add{background:var(--amber);color:#000}
+.search-hint{font-size:10px;color:var(--muted);text-align:center;padding:16px}
+.divider{display:flex;align-items:center;gap:10px;margin:16px 0}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border)}
+.divider span{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+.form-label{font-size:9px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.08em}
+.form-row{display:flex;gap:8px;margin-bottom:10px}
+.form-input{flex:1;background:var(--s2);border:1px solid var(--border);color:var(--text);font-family:'Cascadia Code','Consolas',monospace;font-size:11px;padding:7px 12px;border-radius:6px;outline:none;transition:border-color .15s}
+.form-input:focus{border-color:var(--cyan)}
+.form-input::placeholder{color:var(--muted)}
+
+/* Theme pills */
+.theme-pills{display:flex;gap:6px}
+.theme-pill{padding:5px 14px;font-family:'Cascadia Code','Consolas',monospace;font-size:10px;border-radius:5px;border:1px solid var(--border);background:var(--s2);color:var(--muted);cursor:pointer;transition:all .12s}
+.theme-pill.active{border-color:var(--cyan);color:var(--cyan);background:var(--cyan-dim)}
+</style>
+</head>
+<body>
+
+<div class="titlebar">
+  <div class="tb-dots">
+    <div class="dot r" onclick="window.electronAPI.windowClose()"></div>
+    <div class="dot y" onclick="window.electronAPI.windowMinimize()"></div>
+    <div class="dot g" onclick="window.electronAPI.windowMaximize()"></div>
+  </div>
+  <div class="tb-title">Depot</div>
+  <div class="tb-clock" id="clock"></div>
+</div>
+
+<div class="body">
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-title">dep<span>ot</span></div>
+      <div class="logo-sub">Windows · winget</div>
+    </div>
+    <div class="nav-item active" onclick="showPanel('tools',this)">
+      <span class="nav-icon">⬡</span> All Tools
+      <span class="nav-badge" id="nav-badge"></span>
+    </div>
+    <div class="nav-item" onclick="showPanel('autoupdate',this)">
+      <span class="nav-icon">↻</span> Auto-Update
+      <span class="nav-on" id="au-nav-on"></span>
+    </div>
+    <div class="nav-item" onclick="showPanel('addtool',this)">
+      <span class="nav-icon">+</span> Add Tool
+    </div>
+    <div class="nav-item" onclick="showPanel('settings',this)">
+      <span class="nav-icon">⚙</span> Settings
+    </div>
+    <div class="sidebar-footer">
+      <div class="last-check">Last checked<br><strong id="last-check-time">—</strong></div>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- TOOLS -->
+    <div class="panel active" id="panel-tools">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-heading">Installed Tools</div>
+          <div class="topbar-sub" id="topbar-sub">Scanning your system…</div>
+        </div>
+        <div class="topbar-right">
+          <div class="stat-chip updates"><div class="num" id="stat-updates">—</div><div class="lbl">Updates</div></div>
+          <div class="stat-chip ok"><div class="num" id="stat-ok">—</div><div class="lbl">Current</div></div>
+          <button class="btn btn-ghost" onclick="refresh()">↻ Refresh</button>
+          <button class="btn btn-primary" id="btn-update-all" onclick="updateAll()" disabled>⬇ Update All</button>
+        </div>
+      </div>
+      <div class="filters">
+        <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+        <button class="filter-btn" onclick="setFilter('update',this)">Updates</button>
+        <button class="filter-btn" onclick="setFilter('current',this)">Current</button>
+        <button class="filter-btn" onclick="setFilter('notfound',this)">Not Found</button>
+      </div>
+      <div class="progress-wrap" id="progress-wrap">
+        <div class="progress-label"><span id="progress-label-text">Updating…</span><span id="progress-count"></span></div>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+      </div>
+      <div class="tool-list" id="tool-list"></div>
+      <div class="terminal-drawer" id="terminal">
+        <div class="term-header">
+          <span class="term-title" id="term-title">● terminal output</span>
+          <button class="term-close" onclick="closeTerminal()">✕</button>
+        </div>
+        <div class="term-body" id="term-body"></div>
+      </div>
+    </div>
+
+    <!-- AUTO-UPDATE -->
+    <div class="panel" id="panel-autoupdate">
+      <div class="panel-inner">
+        <div class="panel-title">Auto-Update</div>
+        <div class="panel-sub">Automatically check for and install updates on a schedule.</div>
+        <div class="setting-card">
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Enable Auto-Update</div>
+              <div class="setting-desc">Depot will check for and install updates in the background at your chosen interval.</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="au-toggle" onchange="saveAutoUpdate()">
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+          <div class="interval-row">
+            <span class="interval-label">Check every</span>
+            <select class="interval-select" id="au-interval" onchange="saveAutoUpdate()">
+              <option value="1">1 hour</option>
+              <option value="6">6 hours</option>
+              <option value="12">12 hours</option>
+              <option value="24" selected>24 hours</option>
+              <option value="48">48 hours</option>
+              <option value="168">1 week</option>
+            </select>
+          </div>
+        </div>
+        <div class="au-status">
+          <div class="au-dot" id="au-dot"></div>
+          <span id="au-status-text">Auto-update is disabled</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADD TOOL -->
+    <div class="panel" id="panel-addtool">
+      <div class="panel-inner">
+        <div class="panel-title">Add Tool</div>
+        <div class="panel-sub">Search winget or enter a package ID manually to install any tool.</div>
+        <div class="search-box">
+          <input class="search-input" id="search-input" placeholder="Search… e.g. Postman, Android Studio, Figma" onkeydown="if(event.key==='Enter')runSearch()">
+          <button class="btn btn-primary" id="search-btn" onclick="runSearch()">Search</button>
+        </div>
+        <div class="search-results" id="search-results">
+          <div class="search-hint">Type a tool name and press Search to query winget</div>
+        </div>
+        <div class="divider"><span>or add manually</span></div>
+        <div class="form-label">Winget Package ID</div>
+        <div class="form-row">
+          <input class="form-input" id="manual-id" placeholder="e.g. JetBrains.IntelliJIDEA.Community">
+          <input class="form-input" id="manual-name" placeholder="Display name" style="max-width:180px">
+        </div>
+        <button class="btn btn-primary" style="align-self:flex-start" onclick="addManualTool()">⬇ Install Now</button>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="panel" id="panel-settings">
+      <div class="panel-inner">
+        <div class="panel-title">Settings</div>
+        <div class="panel-sub">Customise how Depot looks and behaves.</div>
+        <div class="setting-card">
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Launch at Windows Startup</div>
+              <div class="setting-desc">Open Depot automatically when you log in to Windows.</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-startup" onchange="saveSetting('startupOnBoot', this.checked)">
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+        </div>
+        <div class="setting-card">
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Update Notifications</div>
+              <div class="setting-desc">Show a Windows notification when updates are found on launch or auto-check.</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="setting-notifications" onchange="saveSetting('notifications', this.checked)">
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+        </div>
+        <div class="setting-card">
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Theme</div>
+              <div class="setting-desc">Switch between dark and light mode.</div>
+            </div>
+            <div class="theme-pills">
+              <div class="theme-pill active" id="theme-dark" onclick="setTheme('dark')">Dark</div>
+              <div class="theme-pill" id="theme-light" onclick="setTheme('light')">Light</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const TOOLS = [
+  { id:'nodejs',    name:'Node.js',            icon:'⬡', source:'api', sourceLabel:'nodejs.org',   category:'runtime' },
+  { id:'npm',       name:'npm',                icon:'⬡', source:'npm', sourceLabel:'npm registry', category:'package manager' },
+  { id:'git',       name:'Git',                icon:'⑂', source:'gh',  sourceLabel:'GitHub',       category:'vcs' },
+  { id:'python',    name:'Python',             icon:'🐍', source:'gh', sourceLabel:'GitHub',       category:'runtime' },
+  { id:'vscode',    name:'Visual Studio Code', icon:'◈', source:'gh',  sourceLabel:'GitHub',       category:'editor' },
+  { id:'docker',    name:'Docker Desktop',     icon:'🐳', source:'hub',sourceLabel:'Docker Hub',   category:'containers' },
+  { id:'bun',       name:'Bun',                icon:'🥟', source:'gh', sourceLabel:'GitHub',       category:'runtime' },
+  { id:'rust',      name:'Rust (rustup)',       icon:'⚙', source:'gh', sourceLabel:'GitHub',       category:'language' },
+  { id:'go',        name:'Go',                 icon:'🐹', source:'gh', sourceLabel:'GitHub',       category:'language' },
+  { id:'pnpm',      name:'pnpm',               icon:'⬡', source:'npm',sourceLabel:'npm registry', category:'package manager' },
+  { id:'yarn',      name:'Yarn',               icon:'⬡', source:'npm',sourceLabel:'npm registry', category:'package manager' },
+  { id:'deno',      name:'Deno',               icon:'🦕', source:'gh', sourceLabel:'GitHub',       category:'runtime' },
+  { id:'terraform', name:'Terraform',          icon:'◇', source:'gh',  sourceLabel:'GitHub',       category:'infra' },
+  { id:'kubectl',   name:'kubectl',            icon:'☸', source:'gh',  sourceLabel:'GitHub',       category:'infra' },
+];
+
+let customTools = [];
+try { customTools = JSON.parse(localStorage.getItem('depot-custom-tools') || '[]'); } catch {}
+function allTools() { return [...TOOLS, ...customTools]; }
+
+let installed = {}, latest = {}, states = {}, filter = 'all', termLogs = {}, appSettings = {};
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+async function boot() {
+  appSettings = await window.electronAPI.getSettings();
+  applySettingsToUI();
+  await init();
+  window.electronAPI.onTriggerAutoUpdate(() => refresh());
+}
+
+async function init() {
+  allTools().forEach(t => { states[t.id] = 'loading'; });
+  render();
+  const [inst, lat] = await Promise.all([
+    window.electronAPI.getInstalledVersions(),
+    window.electronAPI.getLatestVersions(),
+  ]);
+  installed = inst; latest = lat;
+  allTools().forEach(t => {
+    const ins = installed[t.id], lat_ = latest[t.id];
+    if (!ins) states[t.id] = 'notfound';
+    else if (!lat_) states[t.id] = 'current';
+    else states[t.id] = compareVersions(ins, lat_) < 0 ? 'update' : 'current';
+  });
+  document.getElementById('last-check-time').textContent = new Date().toLocaleTimeString();
+  updateStats();
+  render();
+  const updates = allTools().filter(t => states[t.id] === 'update').length;
+  if (updates > 0) window.electronAPI.notifyUpdates(updates);
+}
+
+function compareVersions(a, b) {
+  if (!a || !b) return 0;
+  const pa = a.replace(/[^0-9.]/g,'').split('.').map(Number);
+  const pb = b.replace(/[^0-9.]/g,'').split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i]||0) - (pb[i]||0); if (d) return d;
+  }
+  return 0;
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function render() {
+  const list = document.getElementById('tool-list');
+  list.innerHTML = '';
+  const tools = allTools();
+  const visible = tools.filter(t => {
+    if (filter === 'update')   return states[t.id] === 'update' || states[t.id] === 'installing';
+    if (filter === 'current')  return states[t.id] === 'current';
+    if (filter === 'notfound') return states[t.id] === 'notfound';
+    return true;
+  });
+  const g = {
+    loading:  visible.filter(t => states[t.id] === 'loading'),
+    update:   visible.filter(t => states[t.id] === 'update' || states[t.id] === 'installing'),
+    current:  visible.filter(t => states[t.id] === 'current'),
+    notfound: visible.filter(t => states[t.id] === 'notfound'),
+  };
+  if (g.loading.length)  addSection(list, 'Scanning…', g.loading);
+  if (g.update.length)   addSection(list, `Updates available — ${g.update.length}`, g.update);
+  if (g.current.length && filter !== 'update') addSection(list, `Up to date — ${g.current.length}`, g.current);
+  if (g.notfound.length && (filter === 'all' || filter === 'notfound')) addSection(list, `Not installed — ${g.notfound.length}`, g.notfound);
+}
+
+function addSection(list, label, tools) {
+  const hdr = document.createElement('div');
+  hdr.className = 'section-header'; hdr.textContent = label; list.appendChild(hdr);
+  tools.forEach((t, i) => { const r = buildRow(t); r.style.animationDelay = `${i*.03}s`; list.appendChild(r); });
+}
+
+function buildRow(tool) {
+  const state = states[tool.id], ins = installed[tool.id], lat_ = latest[tool.id];
+  const row = document.createElement('div');
+  row.className = `tool-row ${state}`; row.id = `row-${tool.id}`;
+  const icon = document.createElement('div');
+  icon.className = 'tool-icon'; icon.textContent = tool.icon;
+  const info = document.createElement('div'); info.className = 'tool-info';
+  info.innerHTML = `<div class="tool-name">${tool.name}</div><div class="tool-meta"><span class="tag ${tool.source}">${tool.sourceLabel}</span><span class="tool-category">${tool.category}</span></div>`;
+  const ver = document.createElement('div'); ver.className = 'tool-versions';
+  if (state === 'loading') {
+    ver.innerHTML = `<div class="vrow"><span class="vlabel">installed</span><span class="vval skeleton" style="width:60px;height:12px;display:inline-block"></span></div><div class="vrow"><span class="vlabel">latest</span><span class="vval skeleton" style="width:60px;height:12px;display:inline-block"></span></div>`;
+  } else if (state === 'notfound') {
+    ver.innerHTML = `<div class="vrow"><span class="vval notfound">not detected</span></div>`;
+  } else {
+    const lc = state === 'update' ? 'latest-new' : 'latest-ok';
+    ver.innerHTML = `<div class="vrow"><span class="vlabel">installed</span><span class="vval installed">${ins||'—'}</span></div><div class="vrow"><span class="vlabel">latest</span><span class="vval ${lc}">${lat_||ins||'—'}</span></div>`;
+  }
+  const act = document.createElement('div'); act.className = 'tool-action';
+  const btn = document.createElement('button'); btn.className = 'action-btn';
+  if      (state === 'loading')    { btn.className += ' installing'; btn.innerHTML = `<span class="spin"></span> Scanning`; btn.disabled = true; }
+  else if (state === 'update')     { btn.className += ' update'; btn.innerHTML = `⬇ Update`; btn.onclick = () => installTool(tool.id, tool.wingetId); }
+  else if (state === 'current')    { btn.className += ' ok'; btn.innerHTML = `✓ Current`; btn.disabled = true; }
+  else if (state === 'installing') { btn.className += ' installing'; btn.innerHTML = `<span class="spin"></span> Installing`; btn.disabled = true; }
+  else if (state === 'error')      { btn.className += ' err'; btn.innerHTML = `↺ Retry`; btn.onclick = () => installTool(tool.id, tool.wingetId); }
+  else if (state === 'notfound')   { btn.className += ' notfound'; btn.innerHTML = `⬇ Install`; btn.onclick = () => installTool(tool.id, tool.wingetId); }
+  act.appendChild(btn); row.append(icon, info, ver, act);
+  return row;
+}
+
+function updateStats() {
+  const tools = allTools();
+  const upd = tools.filter(t => states[t.id] === 'update').length;
+  const ok  = tools.filter(t => states[t.id] === 'current').length;
+  const tot = tools.filter(t => installed[t.id]).length;
+  document.getElementById('stat-updates').textContent = upd;
+  document.getElementById('stat-ok').textContent = ok;
+  document.getElementById('topbar-sub').textContent = `${tot} tools detected · ${upd} update${upd!==1?'s':''} available`;
+  document.getElementById('btn-update-all').disabled = upd === 0;
+  const b = document.getElementById('nav-badge');
+  b.textContent = upd; b.classList.toggle('show', upd > 0);
+}
+
+// ── Install ───────────────────────────────────────────────────────────────────
+function installTool(id, customWingetId) {
+  termLogs[id] = ''; states[id] = 'installing'; render(); openTerminal(id);
+  window.electronAPI.installTool(id, customWingetId);
+}
+
+window.electronAPI.onInstallOutput((id, data) => {
+  termLogs[id] = (termLogs[id]||'') + data;
+  if (document.getElementById('terminal').dataset.tool === id) appendTermLine(data);
+});
+
+window.electronAPI.onInstallDone((id, ok) => {
+  if (ok) {
+    window.electronAPI.getInstalledVersions().then(inst => {
+      installed[id] = inst[id];
+      states[id] = latest[id] && compareVersions(inst[id], latest[id]) < 0 ? 'update' : 'current';
+      updateStats(); render();
+      appendTermLine(`\n✓ Done. Installed: ${inst[id]||'—'}\n`, 'ok');
+    });
+  } else {
+    states[id] = 'error'; render();
+    appendTermLine('\n✗ Installation failed.\n', 'err');
+  }
+  updateStats();
+});
+
+function updateAll() {
+  const toUpdate = allTools().filter(t => states[t.id] === 'update');
+  if (!toUpdate.length) return;
+  const wrap = document.getElementById('progress-wrap');
+  const fill = document.getElementById('progress-fill');
+  wrap.classList.add('show');
+  let done = 0; const total = toUpdate.length;
+  function next() {
+    if (done >= total) { setTimeout(() => wrap.classList.remove('show'), 1500); return; }
+    const t = toUpdate[done];
+    document.getElementById('progress-label-text').textContent = `Installing ${t.name}…`;
+    document.getElementById('progress-count').textContent = `${done}/${total}`;
+    fill.style.width = `${(done/total)*100}%`;
+    installTool(t.id, t.wingetId); done++;
+    const check = setInterval(() => {
+      if (states[t.id] !== 'installing') { clearInterval(check); fill.style.width = `${(done/total)*100}%`; next(); }
+    }, 300);
+  }
+  next();
+}
+
+async function refresh() { allTools().forEach(t => { states[t.id] = 'loading'; }); render(); await init(); }
+
+// ── Terminal ──────────────────────────────────────────────────────────────────
+function openTerminal(id) {
+  const term = document.getElementById('terminal');
+  term.classList.add('open'); term.dataset.tool = id;
+  const tool = allTools().find(t => t.id === id);
+  document.getElementById('term-title').textContent = `● ${tool?.name||id}`;
+  document.getElementById('term-body').innerHTML = '';
+  appendTermLine(`> winget install ${id}\n`, 'info');
+  if (termLogs[id]) appendTermLine(termLogs[id]);
+}
+function closeTerminal() { document.getElementById('terminal').classList.remove('open'); }
+function appendTermLine(text, cls) {
+  const body = document.getElementById('term-body');
+  const span = document.createElement('span');
+  span.className = `term-line ${cls||''}`; span.textContent = text;
+  body.appendChild(span); body.scrollTop = body.scrollHeight;
+}
+
+// ── Filter / Nav ──────────────────────────────────────────────────────────────
+function setFilter(f, btn) {
+  filter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active'); render();
+}
+
+function showPanel(id, navEl) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(`panel-${id}`).classList.add('active');
+  navEl.classList.add('active');
+}
+
+// ── Auto-Update ───────────────────────────────────────────────────────────────
+function saveAutoUpdate() {
+  const enabled  = document.getElementById('au-toggle').checked;
+  const interval = parseInt(document.getElementById('au-interval').value);
+  window.electronAPI.saveSettings({ autoUpdate: enabled, autoUpdateInterval: interval }).then(s => {
+    appSettings = s; updateAutoUpdateUI();
+  });
+}
+
+function updateAutoUpdateUI() {
+  const on = appSettings.autoUpdate;
+  const hrs = appSettings.autoUpdateInterval || 24;
+  document.getElementById('au-toggle').checked = on;
+  document.getElementById('au-interval').value  = hrs;
+  document.getElementById('au-dot').classList.toggle('on', on);
+  document.getElementById('au-status-text').textContent = on ? `Active — checking every ${hrs}h` : 'Disabled';
+  document.getElementById('au-nav-on').textContent = on ? '●' : '';
+}
+
+// ── Add Tool ──────────────────────────────────────────────────────────────────
+async function runSearch() {
+  const query = document.getElementById('search-input').value.trim();
+  if (!query) return;
+  const btn = document.getElementById('search-btn');
+  btn.innerHTML = '<span class="spin"></span>'; btn.disabled = true;
+  const results = document.getElementById('search-results');
+  results.innerHTML = '<div class="search-hint">Querying winget…</div>';
+  const items = await window.electronAPI.wingetSearch(query);
+  btn.innerHTML = 'Search'; btn.disabled = false;
+  if (!items || !items.length) {
+    results.innerHTML = '<div class="search-hint">No results. Try a different name or add manually below.</div>';
+    return;
+  }
+  results.innerHTML = '';
+  items.forEach(item => {
+    const row = document.createElement('div'); row.className = 'sr-row';
+    row.innerHTML = `<div class="sr-name">${item.name||item.id}</div><div class="sr-id">${item.id}</div><div class="sr-ver">${item.version||''}</div><div class="sr-add">+ Install</div>`;
+    row.onclick = () => installCustomTool(item.id, item.name||item.id);
+    results.appendChild(row);
+  });
+}
+
+function addManualTool() {
+  const id   = document.getElementById('manual-id').value.trim();
+  const name = document.getElementById('manual-name').value.trim() || id;
+  if (!id) return;
+  installCustomTool(id, name);
+}
+
+function installCustomTool(wingetId, name) {
+  const toolId = 'custom-' + wingetId.replace(/[^a-z0-9]/gi, '-').toLowerCase();
+  if (!customTools.find(t => t.id === toolId)) {
+    customTools.push({ id:toolId, name, icon:'◆', source:'custom', sourceLabel:'winget', category:'custom', wingetId });
+    try { localStorage.setItem('depot-custom-tools', JSON.stringify(customTools)); } catch {}
+    states[toolId] = 'notfound';
+  }
+  // Go to tools panel
+  const toolsNav = document.querySelectorAll('.nav-item')[0];
+  showPanel('tools', toolsNav);
+  render();
+  setTimeout(() => installTool(toolId, wingetId), 100);
+}
+
+// ── Settings ──────────────────────────────────────────────────────────────────
+function saveSetting(key, value) {
+  window.electronAPI.saveSettings({ [key]: value }).then(s => { appSettings = s; });
+}
+
+function setTheme(theme) {
+  document.documentElement.className = theme === 'light' ? 'light' : '';
+  document.getElementById('theme-dark').classList.toggle('active', theme === 'dark');
+  document.getElementById('theme-light').classList.toggle('active', theme === 'light');
+  window.electronAPI.saveSettings({ theme });
+}
+
+function applySettingsToUI() {
+  document.getElementById('setting-startup').checked       = !!appSettings.startupOnBoot;
+  document.getElementById('setting-notifications').checked = appSettings.notifications !== false;
+  const theme = appSettings.theme || 'dark';
+  document.documentElement.className = theme === 'light' ? 'light' : '';
+  document.getElementById('theme-dark').classList.toggle('active', theme === 'dark');
+  document.getElementById('theme-light').classList.toggle('active', theme === 'light');
+  updateAutoUpdateUI();
+}
+
+// ── Clock ─────────────────────────────────────────────────────────────────────
+function tick() { document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-GB',{hour12:false}); }
+tick(); setInterval(tick, 1000);
+
+boot();
+</script>
+</body>
+</html>
